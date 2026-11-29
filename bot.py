@@ -20,8 +20,8 @@ from aiohttp import web
 
 logging.basicConfig(level=logging.INFO)
 
-BOT_TOKEN = "ВСТАВЬ_ТОКЕН_СЮДА"
-MAIN_ADMIN_ID = 123456789  # ВСТАВЬ_СВОЙ_TG_ID
+BOT_TOKEN = "9199283185:AAFIFq6QDd0Umo4CqFNepMqY_jUolaB2UXw"
+MAIN_ADMIN_ID = 6210475048  # ВСТАВЬ_СВОЙ_TG_ID
 DB_PATH = os.getenv("DB_PATH", "bot.db")
 PAGE_SIZE = 10
 
