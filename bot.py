@@ -9,6 +9,8 @@ from aiogram.filters import Command, CommandObject, CommandStart
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
 from aiogram.types import (
+    BotCommand,
+    BotCommandScopeChat,
     CallbackQuery,
     InlineKeyboardButton,
     InlineKeyboardMarkup,
@@ -18,12 +20,27 @@ from aiohttp import web
 
 logging.basicConfig(level=logging.INFO)
 
-BOT_TOKEN = "9199283185:AAFIFq6QDd0Umo4CqFNepMqY_jUolaB2UXw"
-MAIN_ADMIN_ID = 6210475048  # ВСТАВЬ_СВОЙ_TG_ID
+BOT_TOKEN = "ВСТАВЬ_ТОКЕН_СЮДА"
+MAIN_ADMIN_ID = 123456789  # ВСТАВЬ_СВОЙ_TG_ID
 DB_PATH = os.getenv("DB_PATH", "bot.db")
 PAGE_SIZE = 10
 
 router = Router()
+
+USER_CMDS = [
+    BotCommand(command="start", description="Запуск бота"),
+    BotCommand(command="cancel", description="Отменить заполнение"),
+    BotCommand(command="myapplications", description="Мои заявки"),
+]
+ADMIN_CMDS = USER_CMDS + [
+    BotCommand(command="applications", description="Список заявок"),
+    BotCommand(command="history", description="История заявок по юзернейму"),
+    BotCommand(command="ban", description="Заблокировать пользователя"),
+    BotCommand(command="unban", description="Разблокировать"),
+    BotCommand(command="comment", description="Рассылка всем"),
+    BotCommand(command="addadmin", description="Выдать админку"),
+    BotCommand(command="removeadmin", description="Забрать админку"),
+]
 
 
 # ---------------------------- БАЗА ДАННЫХ ----------------------------
@@ -98,6 +115,7 @@ class Form(StatesGroup):
 
 
 @router.message(CommandStart())
+@router.message(Command("apply"))
 async def start(m: Message, state: FSMContext):
     upsert_user(m)
     if is_banned(m.from_user.id):
@@ -323,24 +341,32 @@ async def unban(m: Message, command: CommandObject):
 
 # ---------------------------- ГЛАВНЫЙ АДМИН ----------------------------
 @router.message(Command("addadmin"))
-async def add_admin(m: Message, command: CommandObject):
+async def add_admin(m: Message, command: CommandObject, bot: Bot):
     if m.from_user.id != MAIN_ADMIN_ID:
         return
     if not command.args or not command.args.strip().isdigit():
         return await m.answer("Использование: /addadmin <tg_id>")
     with db() as c:
         c.execute("INSERT OR IGNORE INTO admins (tg_id) VALUES (?)", (int(command.args),))
+    try:
+        await bot.set_my_commands(ADMIN_CMDS, scope=BotCommandScopeChat(chat_id=int(command.args)))
+    except Exception:
+        pass
     await m.answer(f"✅ {command.args} теперь админ.")
 
 
 @router.message(Command("removeadmin"))
-async def remove_admin(m: Message, command: CommandObject):
+async def remove_admin(m: Message, command: CommandObject, bot: Bot):
     if m.from_user.id != MAIN_ADMIN_ID:
         return
     if not command.args or not command.args.strip().isdigit():
         return await m.answer("Использование: /removeadmin <tg_id>")
     with db() as c:
         c.execute("DELETE FROM admins WHERE tg_id=?", (int(command.args),))
+    try:
+        await bot.delete_my_commands(scope=BotCommandScopeChat(chat_id=int(command.args)))
+    except Exception:
+        pass
     await m.answer(f"❌ {command.args} больше не админ.")
 
 
@@ -372,6 +398,16 @@ async def health(_):
 async def main():
     init_db()
     bot = Bot(BOT_TOKEN)
+
+    await bot.set_my_commands(USER_CMDS)
+    await bot.set_my_commands(ADMIN_CMDS, scope=BotCommandScopeChat(chat_id=MAIN_ADMIN_ID))
+    with db() as c:
+        extra_admins = [r["tg_id"] for r in c.execute("SELECT tg_id FROM admins")]
+    for aid in extra_admins:
+        try:
+            await bot.set_my_commands(ADMIN_CMDS, scope=BotCommandScopeChat(chat_id=aid))
+        except Exception:
+            pass
     dp = Dispatcher()
     dp.include_router(router)
 
