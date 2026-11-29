@@ -29,6 +29,7 @@ router = Router()
 
 USER_CMDS = [
     BotCommand(command="start", description="Запуск бота"),
+    BotCommand(command="apply", description="Подать заявку"),
     BotCommand(command="cancel", description="Отменить заполнение"),
     BotCommand(command="myapplications", description="Мои заявки"),
 ]
