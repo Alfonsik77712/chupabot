@@ -137,14 +137,14 @@ async def got_nick(m: Message, state: FSMContext):
         return
     await state.update_data(nick=m.text.strip())
     await state.set_state(Form.promo_enter)
-    await m.answer("Отправьте скриншот ввода промокода 📸")
+    await m.answer("Отправьте скриншот ввода промокода с /c 060📸")
 
 
 @router.message(Form.promo_enter, F.photo)
 async def got_promo_enter(m: Message, state: FSMContext):
     await state.update_data(promo_enter=m.photo[-1].file_id)
     await state.set_state(Form.promo_play)
-    await m.answer("Теперь отправьте скриншот отыгрыша промокода 📸")
+    await m.answer("Теперь отправьте скриншот отыгрыша промокода c /c 060📸")
 
 
 @router.message(Form.promo_play, F.photo)
@@ -171,7 +171,7 @@ async def got_promo_play(m: Message, state: FSMContext):
 @router.message(Form.promo_enter)
 @router.message(Form.promo_play)
 async def need_photo(m: Message):
-    await m.answer("Пожалуйста, отправьте именно скриншот (фото).")
+    await m.answer("Пожалуйста, отправьте именно скриншот (фото) c /c 060.")
 
 
 @router.message(Command("myapplications"))
