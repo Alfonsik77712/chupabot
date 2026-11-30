@@ -29,8 +29,8 @@ logging.basicConfig(level=logging.INFO)
 # =====================================================================
 #                              НАСТРОЙКИ
 # =====================================================================
-BOT_TOKEN = "ВСТАВЬ_ТОКЕН_СЮДА"
-MAIN_ADMIN_ID = 123456789  # ВСТАВЬ_СВОЙ_TG_ID
+BOT_TOKEN = "9199283185:AAEhCmxC6TzqnMeFJyNs2YtuA6W6AvxylMQ"
+MAIN_ADMIN_ID = 6210475048  # ВСТАВЬ_СВОЙ_TG_ID
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DB_PATH = os.path.join(BASE_DIR, "applications.db")
