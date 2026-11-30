@@ -29,8 +29,8 @@ logging.basicConfig(level=logging.INFO)
 # =====================================================================
 #                              НАСТРОЙКИ
 # =====================================================================
-BOT_TOKEN = "9199283185:AAEhCmxC6TzqnMeFJyNs2YtuA6W6AvxylMQ"
-MAIN_ADMIN_ID = 6210475048  # ВСТАВЬ_СВОЙ_TG_ID
+BOT_TOKEN = "ВСТАВЬ_ТОКЕН_СЮДА"
+MAIN_ADMIN_ID = 123456789  # ВСТАВЬ_СВОЙ_TG_ID
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DB_PATH = os.path.join(BASE_DIR, "applications.db")
@@ -53,7 +53,6 @@ STATUS = {
     "rejected": "🔴 Отклонена",
 }
 ICON = {"pending": "⏳", "approved": "✅", "rejected": "🔴"}
-PIC_NAMES = {1: "Ввод промокода", 2: "Отыгрыш промокода"}
 
 user_r = Router()
 admin_r = Router()
@@ -282,20 +281,13 @@ def main_menu(uid: int):
 
 
 def step_text(n: int, title: str, hint: str = "", warn: str = "") -> str:
-    bar = "▰" * n + "▱" * (3 - n)
-    text = f"📝 <b>Заявка</b> · шаг {n}/3\n{bar}\n{LINE}\n\n<b>{title}</b>"
+    bar = "▰" * n + "▱" * (2 - n)
+    text = f"📝 <b>Заявка</b> · шаг {n}/2\n{bar}\n{LINE}\n\n<b>{title}</b>"
     if hint:
         text += f"\n<i>{hint}</i>"
     if warn:
         text += f"\n\n⚠️ {warn}"
     return text
-
-
-def pic_row(prefix: str, active: int):
-    return [
-        (("🟢 " if active == 1 else "") + "1 · Ввод", f"{prefix}:1"),
-        (("🟢 " if active == 2 else "") + "2 · Отыгрыш", f"{prefix}:2"),
-    ]
 
 
 def admin_card(r) -> str:
@@ -336,12 +328,11 @@ async def show_app(bot, chat_id, message_id, app_id, pic=1, admin=False, flt="ne
         back = kb([("« Назад", "adm:panel" if admin else "my:list")])
         return await screen(bot, chat_id, message_id, "😕 Заявка не найдена.", back)
 
-    pic = 2 if pic == 2 else 1
-    text = (admin_card(r) if admin else user_card(r)) + f"\n{LINE}\n🖼 <i>Сейчас показан скрин: {PIC_NAMES[pic]}</i>"
-    photo = r["photo1"] if pic == 1 else r["photo2"]
+    text = admin_card(r) if admin else user_card(r)
+    photo = r["photo1"]
 
     if admin:
-        rows = [pic_row(f"adm:app:{app_id}:{flt}:{page}", pic)]
+        rows = []
         acts = []
         if r["status"] != "approved":
             acts.append(("✅ Одобрить", f"adm:ok:{app_id}:{flt}:{page}"))
@@ -358,7 +349,7 @@ async def show_app(bot, chat_id, message_id, app_id, pic=1, admin=False, flt="ne
         )
         rows.append([("« К списку", f"adm:list:{flt}:{page}")])
     else:
-        rows = [pic_row(f"my:view:{app_id}", pic), [("« Мои заявки", "my:list")]]
+        rows = [[("« Мои заявки", "my:list")]]
     return await screen(bot, chat_id, message_id, text, kb(*rows), photo)
 
 
@@ -368,7 +359,6 @@ async def show_app(bot, chat_id, message_id, app_id, pic=1, admin=False, flt="ne
 class Form(StatesGroup):
     nick = State()
     shot1 = State()
-    shot2 = State()
     confirm = State()
 
 
@@ -506,8 +496,9 @@ async def f_nick_bad(m: Message, state: FSMContext, bot: Bot):
 async def f_shot1(m: Message, state: FSMContext, bot: Bot):
     await state.update_data(shot1=m.photo[-1].file_id)
     await safe_delete(m)
-    await state.set_state(Form.shot2)
-    await panel(bot, state, m.chat.id, step_text(3, "Скрин отыгрыша промокода", "Отправьте скриншот как фото 📸"), CANCEL_KB)
+    await state.set_state(Form.confirm)
+    d = await state.get_data()
+    await panel(bot, state, m.chat.id, confirm_text(d), confirm_kb(), d["shot1"])
 
 
 @user_r.message(Form.shot1)
@@ -520,56 +511,26 @@ async def f_shot1_bad(m: Message, state: FSMContext, bot: Bot):
     )
 
 
-def confirm_text(d: dict, pic: int) -> str:
+def confirm_text(d: dict) -> str:
     return (
         "🔎 <b>Проверьте заявку</b>\n"
         f"{LINE}\n"
         f"🏷 <b>Ник:</b> {esc(d.get('nick'))}\n"
-        "🖼 <b>Скриншоты:</b> 2 шт. — переключайте кнопками ниже\n"
-        f"👁 <i>Сейчас: {PIC_NAMES[pic]}</i>\n\n"
+        "🖼 <b>Скриншот:</b> ввод промокода (фото выше)\n\n"
         "Всё верно? Нажмите «Отправить»."
     )
 
 
-def confirm_kb(pic: int):
+def confirm_kb():
     return kb(
-        pic_row("apply:pic", pic),
         [("✅ Отправить", "apply:send"), ("✏️ Заново", "apply:redo")],
         [("✖️ Отмена", "apply:cancel")],
-    )
-
-
-@user_r.message(Form.shot2, F.photo)
-async def f_shot2(m: Message, state: FSMContext, bot: Bot):
-    await state.update_data(shot2=m.photo[-1].file_id)
-    await safe_delete(m)
-    await state.set_state(Form.confirm)
-    d = await state.get_data()
-    await panel(bot, state, m.chat.id, confirm_text(d, 1), confirm_kb(1), d["shot1"])
-
-
-@user_r.message(Form.shot2)
-async def f_shot2_bad(m: Message, state: FSMContext, bot: Bot):
-    await safe_delete(m)
-    await panel(
-        bot, state, m.chat.id,
-        step_text(3, "Скрин отыгрыша промокода", "Отправьте скриншот как фото 📸", "Нужно именно фото (не файл и не текст)."),
-        CANCEL_KB,
     )
 
 
 @user_r.message(Form.confirm)
 async def f_confirm_msgs(m: Message):
     await safe_delete(m)
-
-
-@user_r.callback_query(F.data.startswith("apply:pic:"), Form.confirm)
-async def cb_apply_pic(cb: CallbackQuery, state: FSMContext, bot: Bot):
-    pic = 2 if cb.data.endswith(":2") else 1
-    d = await state.get_data()
-    await cb.answer()
-    mid = await screen(bot, cb.message.chat.id, cb.message.message_id, confirm_text(d, pic), confirm_kb(pic), d[f"shot{pic}"])
-    await state.update_data(panel=mid)
 
 
 async def notify_admins(bot: Bot, app_id: int, nick: str, u):
@@ -586,14 +547,14 @@ async def notify_admins(bot: Bot, app_id: int, nick: str, u):
 @user_r.callback_query(F.data == "apply:send", Form.confirm)
 async def cb_apply_send(cb: CallbackQuery, state: FSMContext, bot: Bot):
     d = await state.get_data()
-    if not all(d.get(k) for k in ("nick", "shot1", "shot2")):
+    if not all(d.get(k) for k in ("nick", "shot1")):
         await cb.answer("Что-то пошло не так, начните заново", show_alert=True)
         return await begin_apply(bot, state, cb.message.chat.id, cb.message.message_id, cb.from_user.id)
     u = cb.from_user
     app_id = ex(
-        "INSERT INTO applications (tg_id, username, full_name, nick, photo1, photo2, status, created_at) "
-        "VALUES (?,?,?,?,?,?,'pending',?)",
-        (u.id, (u.username or "").lower(), u.full_name, d["nick"], d["shot1"], d["shot2"], now_str()),
+        "INSERT INTO applications (tg_id, username, full_name, nick, photo1, status, created_at) "
+        "VALUES (?,?,?,?,?,'pending',?)",
+        (u.id, (u.username or "").lower(), u.full_name, d["nick"], d["shot1"], now_str()),
     )
     await state.clear()
     await cb.answer("Заявка отправлена ✅")
